@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.stream.Collectosrs;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 // DB PERSON: add  import java.sql.*;  here when you add the database code.
 
@@ -23,6 +23,10 @@ public class Server {
             "C:/BDO-Project_Team_Soft_ware_2026/Final_format_BDO")).toAbsolutePath().normalize();
 
 
+
+    // Your website's address on Render, with no / at the end. Set ALLOWED_ORIGIN in Render.
+    static String ORIGIN = System.getenv().getOrDefault("ALLOWED_ORIGIN", "*");
+    static int MAX_BYTES = 10 * 1024 * 1024; // 10 MB upload limit
 
     // DB PERSON: add the database connection string here (for example a SQLite file or your DBeaver database).
     //            Add the SQL text for your queries here too, so they are easy to find and change.
@@ -37,7 +41,9 @@ public class Server {
         //            Choose the column names and tell the BACKEND PERSON what they are.
 
 
-        HttpServer s = HttpServer.create(new InetSocketAddress(5000), 0);
+        // Render sets PORT. On your computer it stays 5000.
+        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "5000"));
+        HttpServer s = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
         s.createContext("/", Server::site);
         s.createContext("/api/upload", Server::upload);
         s.createContext("/api/files", Server::files);
@@ -53,7 +59,7 @@ public class Server {
         s.createContext("/api/summary", x -> json(x, 200, "[]"));
         s.createContext("/api/graph", x -> json(x, 200, "[]"));
         s.start();
-        System.out.println("Open http://localhost:5000   (uploads go to " + UPLOADS + ")");
+        System.out.println("Server running on port " + port + "   (uploads go to " + UPLOADS + ")");
     }
 
 
@@ -61,13 +67,23 @@ public class Server {
 
     // POST /api/upload
     static void upload(HttpExchange x) throws IOException {
+        if (x.getRequestMethod().equals("OPTIONS")) { // browser permission check (CORS)
+            x.getResponseHeaders().set("Access-Control-Allow-Origin", ORIGIN);
+            x.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            x.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
+            x.sendResponseHeaders(204, -1);
+            x.close();
+            return;
+        }
         String type = x.getRequestHeaders().getFirst("Content-Type");
         if (!x.getRequestMethod().equals("POST") || type == null || !type.contains("boundary=")) {
             json(x, 400, "{\"status\":\"error\"}");
             return;
         }
         String boundary = "--" + type.substring(type.indexOf("boundary=") + 9).replace("\"", "");
-        String body = new String(x.getRequestBody().readAllBytes(), StandardCharsets.ISO_8859_1);
+        byte[] raw = x.getRequestBody().readNBytes(MAX_BYTES + 1);
+        if (raw.length > MAX_BYTES) { json(x, 413, "{\"status\":\"error\"}"); return; }
+        String body = new String(raw, StandardCharsets.ISO_8859_1);
         int f = body.indexOf("filename=\"");
         if (f < 0) { json(x, 400, "{\"status\":\"error\"}"); return; }
         String name = body.substring(f + 10, body.indexOf('"', f + 10));
@@ -167,25 +183,12 @@ public class Server {
     static void json(HttpExchange x, int code, String text) throws IOException {
         byte[] data = text.getBytes(StandardCharsets.UTF_8);
         x.getResponseHeaders().set("Content-Type", "application/json");
-        x.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+        x.getResponseHeaders().set("Access-Control-Allow-Origin", ORIGIN);
         x.sendResponseHeaders(code, data.length);
         x.getResponseBody().write(data);
         x.close();
     }
 
-    
-/*  this is only a test case then i can remvoe this out
-static void read_me_only(int code, String text){
-    
-    x.getResponseHeader().set("Content-type");
-    system.out.println("This is only a test case");
-    if(code == text ){
-        System.out.println("this test failed ");
-    }else{
-        if(code == text)
-        System.out.println("the test passed");   
-    }
-}
-*/
+ 
 
 }
