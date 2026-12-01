@@ -1,5 +1,5 @@
 // PASTE your Java service address between the quotes (https://..., no / at the end, no /api/files)
-const ONLINE_SERVER = "https://YOUR-JAVA-SERVICE.onrender.com";
+const ONLINE_SERVER = "https://bdo-scanner-426k.onrender.com/";
 
 // On your computer the site uses your local Java server. When it is live it uses the online one.
 const API = (["localhost", "127.0.0.1"].includes(location.hostname) ? "http://localhost:5000" : ONLINE_SERVER) + "/api",
