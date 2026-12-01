@@ -1,12 +1,20 @@
-const API = "http://localhost:5000/api", $ = id => document.getElementById(id);
+// PASTE your Java service address between the quotes (https://..., no / at the end, no /api/files)
+const ONLINE_SERVER = "https://YOUR-JAVA-SERVICE.onrender.com";
+
+// On your computer the site uses your local Java server. When it is live it uses the online one.
+const API = (["localhost", "127.0.0.1"].includes(location.hostname) ? "http://localhost:5000" : ONLINE_SERVER) + "/api",
+    $ = id => document.getElementById(id);
+
+// Shows text from the server as plain text, never as HTML
+const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
 
 
 
 function makeTable(box, rows) {
     if (!rows.length) return box.textContent = "No data yet. Upload a file first.";
     const cols = Object.keys(rows[0]);
-    box.innerHTML = "<table><thead><tr>" + cols.map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>" +
-        rows.map(r => "<tr>" + cols.map(c => `<td>${r[c] ?? ""}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+    box.innerHTML = "<table><thead><tr>" + cols.map(c => `<th>${esc(c)}</th>`).join("") + "</tr></thead><tbody>" +
+        rows.map(r => "<tr>" + cols.map(c => `<td>${esc(r[c])}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
 }
 
 
@@ -20,16 +28,6 @@ function load(path, id) {
         .catch(() => box.textContent = "Could not load data.");
 }
 
-/*this is only for the test then I can remove this outof the folder 
-function load_failed(path, id){
-    const not_box = $(id);
-    return fetch(API + path).then(r =>  r.ok ? r.choosefile() : Promise.reject())
-    .then(rows <= makeTable(box, rows))
-    .catch(() => box.textContent ="we can't read your file please retry with  a differnet type of file");
-    .catch(() => box.textContent = "this is not the write file to upload retry please");
-}
-
-*/
 
 
 function chooseFile(file) {
@@ -37,13 +35,13 @@ function chooseFile(file) {
     if (!file) return;
     const ok = ["image/png", "image/jpeg", "application/pdf"].includes(file.type);
     label.className = ok ? "" : "error";
-    label.textContent = ok ? file.name : "Please choose a PNG, JPG, or PDF file.";
+    label.textContent = ok ? "Uploading " + file.name + "..." : "Please choose a PNG, JPG, or PDF file.";
     if (!ok) return;
     const form = new FormData();
     form.append("file", file);
     return fetch(API + "/upload", { method: "POST", body: form })
         .then(r => r.ok || Promise.reject())
-        .then(() => load("/files", "uploads-container"))
+        .then(() => { label.textContent = "Uploaded: " + file.name; return load("/files", "uploads-container"); })
         .catch(() => { label.className = "error"; label.textContent = "Upload failed. Please try again."; });
 }
 
